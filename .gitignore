@@ -4,3 +4,15 @@ src-tauri/target/
 src-tauri/gen/
 *.log
 .DS_Store
+
+# Local data: never commit databases, backups or exports
+*.db
+*.db-wal
+*.db-shm
+*.db.restore
+*.sqlite
+*.sqlite3
+backups/
+qalendar-export-*.json
+qalendar-backup-*
+.env
