@@ -101,9 +101,9 @@ export function DayList(props: {
                   <span className="check-box skip-box">✕</span>
                   <div className="check-main">
                     <div className="check-title">{it.title}</div>
-                    <div className="check-note">Moved to {formatShort(addDays(props.day, 1))}; not counted this day</div>
+                    <div className="check-note">Not done · {Math.min(score, it.points)} / {it.points} · moved to {formatShort(addDays(props.day, 1))}</div>
                   </div>
-                  <button className="link-btn" onClick={() => void unskip(it.id, props.day)}>
+                  <button className="link-btn" onClick={() => void unskip(it, props.day)}>
                     Undo
                   </button>
                 </div>

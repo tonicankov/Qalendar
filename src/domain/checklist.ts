@@ -18,7 +18,7 @@ export interface Completion {
   day: string;
   score: number; // 0..points
   completed_at: string | null;
-  skipped?: number; // 1 = postponed: the day does not count this item
+  skipped?: number; // 1 = not done and moved to the next day (still counts as 0 on this day)
 }
 
 export const ALL_WEEKDAYS = 127;
@@ -71,7 +71,7 @@ export function scoreRange(
   let possible = 0;
   for (const day of dayRange(from, to)) {
     for (const item of items) {
-      if (!isActiveOn(item, day) || isSkipped(map, item.id, day)) continue;
+      if (!isActiveOn(item, day)) continue;
       possible += item.points;
       earned += Math.min(item.points, scoreFor(map, item.id, day));
     }
@@ -90,7 +90,7 @@ export function streak(item: ChecklistItem, completions: Completion[], today: st
   let first = true;
   for (let guard = 0; guard < 3660; guard++) {
     if (day < item.active_from) break;
-    if (isActiveOn(item, day) && !isSkipped(map, item.id, day)) {
+    if (isActiveOn(item, day)) {
       const full = scoreFor(map, item.id, day) >= item.points;
       if (full) count++;
       else if (!first) break;

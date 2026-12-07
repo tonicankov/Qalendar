@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useDataVersion } from "../db";
 import { CADENCE_OPTIONS } from "../domain/kit";
 import {
@@ -72,7 +73,10 @@ export function SettingsScreen(props: { onSettingsChanged: () => void }) {
             />
             Start Qalendar when Windows starts (it waits in the system tray)
           </label>
-          <p className="muted small">Closing the window keeps Qalendar running in the tray so reminders still arrive. Use the tray menu to quit.</p>
+          <p className="muted small">Closing the window keeps Qalendar running in the tray so reminders still arrive.</p>
+          <button className="btn" onClick={() => void invoke("quit_app")}>
+            Quit Qalendar
+          </button>
           <Field label="Theme">
             <select value={s.theme ?? "system"} onChange={(e) => void update("theme", e.target.value)}>
               <option value="system">Follow Windows</option>

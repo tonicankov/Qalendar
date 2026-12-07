@@ -87,10 +87,19 @@ describe("patch 0.1.1", () => {
     expect(isActiveOn(item({}), "2026-12-08")).toBe(false);
     expect(isActiveOn(item({}), "2026-12-06")).toBe(false);
   });
-  it("skipped days do not count", () => {
-    const s = scoreRange([item({ weekdays: 127 })], [{ item_id: "a", day: "2026-12-07", score: 0, completed_at: null, skipped: 1 }], "2026-12-07", "2026-12-07");
-    expect(s.possible).toBe(0);
-    expect(s.pct).toBe(null);
+  it("an X'd item still counts as 0 on its day (5 of 10 when one of two 5-point items is done)", () => {
+    const items = [item({ id: "a", points: 5 }), item({ id: "b", points: 5 })];
+    const s = scoreRange(
+      items,
+      [
+        { item_id: "a", day: "2026-12-07", score: 5, completed_at: null },
+        { item_id: "b", day: "2026-12-07", score: 0, completed_at: null, skipped: 1 },
+      ],
+      "2026-12-07",
+      "2026-12-07",
+    );
+    expect(s.earned).toBe(5);
+    expect(s.possible).toBe(10);
   });
   it("parses European dates and 24h times", () => {
     expect(parseNumeric("07-12-2026")).toBe("2026-12-07");

@@ -103,21 +103,15 @@ export async function reorder(ids: string[]): Promise<void> {
 }
 
 /**
- * "X" on an undone item: it stops counting on `day` and shows up on the next day.
- * A one-off item simply moves; a recurring one is skipped for that day and, if it is
- * not already scheduled the next day, a one-off copy is added there.
+ * "X" on an undone item: it stays on `day` with whatever points it earned (often 0; the
+ * day's total still includes it) and is carried to the next day. If the item is not already
+ * scheduled the next day, a one-off copy is added there.
  */
 export async function postponeItem(item: ChecklistItem, day: string): Promise<void> {
   const next = addDays(day, 1);
-  if (item.weekdays === 0) {
-    await exec("DELETE FROM checklist_completions WHERE item_id = $1", [item.id]);
-    await exec("UPDATE checklist_items SET active_from = $1, updated_at = $2 WHERE id = $3", [next, nowIso(), item.id]);
-    bump();
-    return;
-  }
   await exec(
     `INSERT INTO checklist_completions (item_id, day, score, completed_at, skipped) VALUES ($1,$2,0,NULL,1)
-     ON CONFLICT(item_id, day) DO UPDATE SET score = 0, completed_at = NULL, skipped = 1`,
+     ON CONFLICT(item_id, day) DO UPDATE SET skipped = 1`,
     [item.id, day],
   );
   if (!isActiveOn(item, next)) {
@@ -131,8 +125,15 @@ export async function postponeItem(item: ChecklistItem, day: string): Promise<vo
   bump();
 }
 
-/** Undo a skip on a recurring item (the copy on the next day, if any, stays). */
-export async function unskip(itemId: string, day: string): Promise<void> {
-  await exec("DELETE FROM checklist_completions WHERE item_id = $1 AND day = $2 AND skipped = 1", [itemId, day]);
+/** Undo an X: clears the mark and removes the untouched copy it added on the next day. */
+export async function unskip(item: ChecklistItem, day: string): Promise<void> {
+  const next = addDays(day, 1);
+  await exec("DELETE FROM checklist_completions WHERE item_id = $1 AND day = $2 AND skipped = 1", [item.id, day]);
+  await exec(
+    `DELETE FROM checklist_items
+     WHERE weekdays = 0 AND active_from = $1 AND title = $2 AND points = $3 AND id <> $4
+       AND id NOT IN (SELECT item_id FROM checklist_completions)`,
+    [next, item.title, item.points, item.id],
+  );
   bump();
 }
