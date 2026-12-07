@@ -1455,3 +1455,137 @@ code {
   padding: 0;
   background: var(--panel-2);
 }
+
+/* ---------- 0.1.3: planning ahead, job applications ---------- */
+
+.check-row.planned .check-title {
+  color: var(--text);
+}
+
+.plan-box {
+  cursor: default;
+  border-style: dashed;
+}
+
+.pill {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.pill-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.pill-n {
+  opacity: 0.7;
+  margin-left: 3px;
+}
+
+.jobs-card {
+  padding: 6px 8px;
+  overflow-x: auto;
+}
+
+table.jobs {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.jobs th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+table.jobs td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+table.jobs tbody tr {
+  cursor: pointer;
+}
+
+table.jobs tbody tr:hover {
+  background: var(--panel-2);
+}
+
+table.jobs tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.job-company {
+  font-weight: 600;
+}
+
+.job-due {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.status-select {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.st-to_apply {
+  background: var(--panel-2);
+}
+
+.st-applied {
+  background: #e6eefc;
+  color: #2c56b0;
+}
+
+.st-interview {
+  background: #fbf0d6;
+  color: #855b07;
+}
+
+.st-offer {
+  background: #e1f3ea;
+  color: #1f6e4b;
+}
+
+.st-rejected {
+  background: #fbe4e1;
+  color: #a5281e;
+}
+
+[data-theme="dark"] .st-applied {
+  background: #24314d;
+  color: #a9c2f5;
+}
+
+[data-theme="dark"] .st-interview {
+  background: #45361a;
+  color: #f0cc7f;
+}
+
+[data-theme="dark"] .st-offer {
+  background: #1d3a2e;
+  color: #9fdcbf;
+}
+
+[data-theme="dark"] .st-rejected {
+  background: #4a1f1c;
+  color: #f3a49c;
+}
+
+.next-step {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 8px;
+}

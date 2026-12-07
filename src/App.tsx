@@ -12,8 +12,9 @@ import { PeopleScreen } from "./screens/People";
 import { KeepInTouchScreen } from "./screens/KeepInTouch";
 import { ChecklistScreen } from "./screens/Checklist";
 import { SettingsScreen } from "./screens/Settings";
+import { JobsScreen } from "./screens/Jobs";
 
-type Screen = "today" | "calendar" | "people" | "kit" | "checklist" | "settings";
+type Screen = "today" | "calendar" | "people" | "kit" | "checklist" | "jobs" | "settings";
 
 const NAV: { id: Screen; label: string; icon: string }[] = [
   { id: "today", label: "Today", icon: "◎" },
@@ -21,6 +22,7 @@ const NAV: { id: Screen; label: string; icon: string }[] = [
   { id: "people", label: "People", icon: "◍" },
   { id: "kit", label: "Keep in touch", icon: "↻" },
   { id: "checklist", label: "Checklist", icon: "✓" },
+  { id: "jobs", label: "Job applications", icon: "▤" },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
 
@@ -76,13 +78,20 @@ export function App() {
     setScreen("people");
   };
 
+  // The Job applications tab can be turned off in Settings.
+  const jobsOn = (settings.jobs_tab ?? "1") !== "0";
+  const nav = NAV.filter((n) => n.id !== "jobs" || jobsOn);
+  useEffect(() => {
+    if (!jobsOn && screen === "jobs") setScreen("settings");
+  }, [jobsOn, screen]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= NAV.length) {
+      if (n >= 1 && n <= nav.length) {
         e.preventDefault();
-        setScreen(NAV[n - 1].id);
+        setScreen(nav[n - 1].id);
       } else if (e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen(true);
@@ -93,7 +102,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [jobsOn]);
 
   if (error) {
     return (
@@ -111,7 +120,7 @@ export function App() {
         <div className="brand">
           <span className="brand-q">Q</span>alendar
         </div>
-        {NAV.map((n, i) => (
+        {nav.map((n, i) => (
           <button
             key={n.id}
             className={`nav-item ${screen === n.id ? "active" : ""}`}
@@ -136,6 +145,7 @@ export function App() {
         )}
         {screen === "kit" && <KeepInTouchScreen today={today} dueSoonDays={dueSoonDays} onOpenPerson={openPersonById} />}
         {screen === "checklist" && <ChecklistScreen today={today} />}
+        {screen === "jobs" && <JobsScreen today={today} />}
         {screen === "settings" && <SettingsScreen onSettingsChanged={loadSettings} />}
       </main>
       {searchOpen && (

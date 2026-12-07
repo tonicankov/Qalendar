@@ -77,6 +77,14 @@ export function SettingsScreen(props: { onSettingsChanged: () => void }) {
           <button className="btn" onClick={() => void invoke("quit_app")}>
             Quit Qalendar
           </button>
+          <label className="inline-check">
+            <input
+              type="checkbox"
+              checked={(s.jobs_tab ?? "1") !== "0"}
+              onChange={(e) => void update("jobs_tab", e.target.checked ? "1" : "0")}
+            />
+            Show the Job applications tab
+          </label>
           <Field label="Theme">
             <select value={s.theme ?? "system"} onChange={(e) => void update("theme", e.target.value)}>
               <option value="system">Follow Windows</option>

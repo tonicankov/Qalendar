@@ -33,7 +33,7 @@ export function useChecklistData(today: string) {
   const [completions, setCompletions] = useState<Completion[]>([]);
   useEffect(() => {
     const from = addDays(startOfWeek(today), -7 * HISTORY_WEEKS);
-    void Promise.all([listItems(), listCompletions(from, addDays(today, 1))]).then(([i, c]) => {
+    void Promise.all([listItems(), listCompletions(from, addDays(today, 366))]).then(([i, c]) => {
       setItems(i);
       setCompletions(c);
     });
@@ -42,11 +42,11 @@ export function useChecklistData(today: string) {
 }
 
 export function rings(items: ChecklistItem[], completions: Completion[], day: string, today: string) {
-  const cap = minDay(day, today) === day ? today : day;
+  // Week and month only count days up to today; planned future items don't drag them down.
   return {
     day: scoreRange(items, completions, day, day),
-    week: scoreRange(items, completions, startOfWeek(day), minDay(addDays(startOfWeek(day), 6), cap)),
-    month: scoreRange(items, completions, startOfMonth(day), minDay(endOfMonth(day), cap)),
+    week: scoreRange(items, completions, startOfWeek(day), minDay(addDays(startOfWeek(day), 6), today)),
+    month: scoreRange(items, completions, startOfMonth(day), minDay(endOfMonth(day), today)),
   };
 }
 
@@ -106,6 +106,24 @@ export function DayList(props: {
                   <button className="link-btn" onClick={() => void unskip(it, props.day)}>
                     Undo
                   </button>
+                </div>
+              );
+            }
+            if (props.day > props.today) {
+              // Planned for a future day: nothing to score yet.
+              return (
+                <div key={it.id} className="check-row planned">
+                  <span className="check-box plan-box" />
+                  <div className="check-main">
+                    <div className="check-title">{it.title}</div>
+                    {!props.compact && it.note && <div className="check-note">{it.note}</div>}
+                  </div>
+                  <span className="muted small">{it.points} pt{it.points > 1 ? "s" : ""}</span>
+                  {props.onEdit && (
+                    <button className="link-btn" onClick={() => props.onEdit!(it)}>
+                      Edit
+                    </button>
+                  )}
                 </div>
               );
             }
@@ -199,7 +217,7 @@ export function ChecklistScreen(props: { today: string }) {
           <button className="btn" onClick={() => setDay(props.today)} disabled={day === props.today}>
             Today
           </button>
-          <button className="btn" onClick={() => setDay(addDays(day, 1))} disabled={day >= props.today}>›</button>
+          <button className="btn" onClick={() => setDay(addDays(day, 1))}>›</button>
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
             Add item
           </button>
@@ -207,7 +225,8 @@ export function ChecklistScreen(props: { today: string }) {
       </div>
       <div className="sub-head">
         {formatDay(day)}
-        {day !== props.today && <span className="muted"> · scoring in retrospect</span>}
+        {day < props.today && <span className="muted"> · scoring in retrospect</span>}
+        {day > props.today && <span className="muted"> · planning ahead</span>}
       </div>
 
       <RingRow items={items} completions={completions} day={day} today={props.today} />

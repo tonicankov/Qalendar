@@ -123,6 +123,12 @@ pub fn run() {
             sql: include_str!("../migrations/002_patch.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "job applications",
+            sql: include_str!("../migrations/003_jobs.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
@@ -141,6 +147,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             backup_slot_path,
             remove_file_if_exists,
