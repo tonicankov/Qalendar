@@ -155,7 +155,6 @@ async function tick(): Promise<void> {
     const since = new Date(Math.max(lastTick.getTime(), now.getTime() - 86_400_000));
 
     await eventReminders(since, now);
-    await autoInteractions(lastTick, now);
     await dailyDigest(settings, now);
     await checklistReminder(settings, now);
     await setSetting("last_tick", now.toISOString());

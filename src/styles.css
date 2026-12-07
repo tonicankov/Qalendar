@@ -1369,3 +1369,89 @@ code {
     display: none;
   }
 }
+
+/* ---------- patch 0.1.1 ---------- */
+
+.date-input {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.date-input input:first-child {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.date-btn {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 7px;
+  padding: 0 9px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.date-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.date-native {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
+}
+
+.time-input {
+  width: 100%;
+}
+
+.x-btn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.x-btn:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.check-row.skipped .check-title {
+  color: var(--muted);
+}
+
+.skip-box {
+  cursor: default;
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.avatar-img {
+  object-fit: cover;
+  padding: 0;
+  background: var(--panel-2);
+}

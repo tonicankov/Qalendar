@@ -2,8 +2,8 @@ import { useState } from "react";
 import { addDays, formatShort } from "../domain/dates";
 import { cadenceLabel, relativeDays } from "../domain/kit";
 import { ContactWithKit, fullName, logInteraction, snooze } from "../repo/contacts";
-import { Empty, StatusBadge } from "../components/ui";
-import { initials, LogInteractionModal, usePeople } from "./People";
+import { Avatar, Empty, StatusBadge } from "../components/ui";
+import { LogInteractionModal, usePeople } from "./People";
 
 export function KeepInTouchScreen(props: { today: string; dueSoonDays: number; onOpenPerson: (id: string) => void }) {
   const { contacts } = usePeople(props.today, props.dueSoonDays);
@@ -21,7 +21,7 @@ export function KeepInTouchScreen(props: { today: string; dueSoonDays: number; o
 
   const row = (c: ContactWithKit, extra?: string) => (
     <div key={c.id} className="kit-row">
-      <div className="avatar">{initials(c)}</div>
+      <Avatar first={c.first_name} last={c.last_name} photo={c.photo} />
       <button className="kit-name link-btn" onClick={() => props.onOpenPerson(c.id)}>
         {fullName(c)}
       </button>

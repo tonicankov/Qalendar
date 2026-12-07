@@ -7,7 +7,7 @@ export interface ChecklistItem {
   note: string | null;
   group_name: string | null;
   points: number; // 1..5
-  weekdays: number; // bitmask, bit 0 = Monday
+  weekdays: number; // bitmask, bit 0 = Monday; 0 = one-off on active_from only
   sort_order: number;
   active_from: string;
   retired_at: string | null;
@@ -18,12 +18,14 @@ export interface Completion {
   day: string;
   score: number; // 0..points
   completed_at: string | null;
+  skipped?: number; // 1 = postponed: the day does not count this item
 }
 
 export const ALL_WEEKDAYS = 127;
 
 /** Is the item part of the checklist on this day? */
 export function isActiveOn(item: ChecklistItem, day: string): boolean {
+  if (item.weekdays === 0) return day === item.active_from && !(item.retired_at && day >= item.retired_at);
   if (day < item.active_from) return false;
   if (item.retired_at && day >= item.retired_at) return false;
   return (item.weekdays & (1 << weekdayIndex(day))) !== 0;
@@ -53,6 +55,10 @@ export function scoreFor(map: Map<string, Completion>, itemId: string, day: stri
   return map.get(completionKey(itemId, day))?.score ?? 0;
 }
 
+export function isSkipped(map: Map<string, Completion>, itemId: string, day: string): boolean {
+  return !!map.get(completionKey(itemId, day))?.skipped;
+}
+
 /** Points earned / possible over an inclusive day range. */
 export function scoreRange(
   items: ChecklistItem[],
@@ -65,7 +71,7 @@ export function scoreRange(
   let possible = 0;
   for (const day of dayRange(from, to)) {
     for (const item of items) {
-      if (!isActiveOn(item, day)) continue;
+      if (!isActiveOn(item, day) || isSkipped(map, item.id, day)) continue;
       possible += item.points;
       earned += Math.min(item.points, scoreFor(map, item.id, day));
     }
@@ -84,7 +90,7 @@ export function streak(item: ChecklistItem, completions: Completion[], today: st
   let first = true;
   for (let guard = 0; guard < 3660; guard++) {
     if (day < item.active_from) break;
-    if (isActiveOn(item, day)) {
+    if (isActiveOn(item, day) && !isSkipped(map, item.id, day)) {
       const full = scoreFor(map, item.id, day) >= item.points;
       if (full) count++;
       else if (!first) break;
@@ -96,6 +102,7 @@ export function streak(item: ChecklistItem, completions: Completion[], today: st
 }
 
 export function weekdaysLabel(mask: number): string {
+  if (mask === 0) return "Only once";
   if (mask === ALL_WEEKDAYS) return "Every day";
   if (mask === 0b0011111) return "Weekdays";
   if (mask === 0b1100000) return "Weekends";

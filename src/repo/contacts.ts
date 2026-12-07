@@ -30,6 +30,7 @@ export interface ContactRow {
   snoozed_until: string | null;
   introduced_by_id: string | null;
   archived_at: string | null;
+  photo: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -153,16 +154,15 @@ export async function getContact(id: string): Promise<Contact | null> {
 
 export interface ContactInput extends Partial<ContactRow> {
   first_name: string;
-  tags: string[];
-  usefulTags: string[];
   skills: SkillRef[];
+  relationshipName?: string;
 }
 
 const FIELDS: (keyof ContactRow)[] = [
   "first_name", "last_name", "nickname", "email", "phone", "company", "role",
   "relationship_type_id", "cadence_days", "where_met", "date_met", "birthday",
   "useful_for", "notes", "next_followup_date", "next_followup_note", "snoozed_until",
-  "introduced_by_id",
+  "introduced_by_id", "photo",
 ];
 
 function clean(v: unknown): unknown {
@@ -174,7 +174,25 @@ function clean(v: unknown): unknown {
   return v;
 }
 
+/** Finds a relationship type by name (case-insensitive) or creates it. Empty = none. */
+export async function ensureRelationshipType(name: string | undefined): Promise<string | null> {
+  const n = (name ?? "").trim();
+  if (!n) return null;
+  const rows = await select<{ id: string }>("SELECT id FROM relationship_types WHERE name = $1", [n]);
+  if (rows[0]) return rows[0].id;
+  const id = uuid();
+  const now = nowIso();
+  await exec(
+    "INSERT INTO relationship_types (id, name, default_cadence_days, sort_order, created_at, updated_at) VALUES ($1,$2,NULL,(SELECT COALESCE(MAX(sort_order),0)+1 FROM relationship_types),$3,$3)",
+    [id, n, now],
+  );
+  return id;
+}
+
 export async function saveContact(input: ContactInput): Promise<string> {
+  if (input.relationshipName !== undefined) {
+    input = { ...input, relationship_type_id: await ensureRelationshipType(input.relationshipName) };
+  }
   const now = nowIso();
   const id = input.id ?? uuid();
   const values = FIELDS.map((f) => (f === "last_name" ? (clean(input[f]) ?? "") : clean(input[f])));
@@ -188,8 +206,6 @@ export async function saveContact(input: ContactInput): Promise<string> {
     const ph = cols.map((_, i) => `$${i + 1}`).join(", ");
     await exec(`INSERT INTO contacts (${cols.join(", ")}) VALUES (${ph})`, [...values, now, now, id]);
   }
-  await setTags(id, input.tags, "general");
-  await setTags(id, input.usefulTags, "useful_for");
   await setSkills(id, input.skills);
   bump();
   return id;

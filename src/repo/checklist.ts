@@ -1,5 +1,6 @@
 import { bump, exec, nowIso, select, uuid } from "../db";
-import { ChecklistItem, Completion } from "../domain/checklist";
+import { ChecklistItem, Completion, isActiveOn } from "../domain/checklist";
+import { addDays } from "../domain/dates";
 
 export async function listItems(): Promise<ChecklistItem[]> {
   return select<ChecklistItem>("SELECT * FROM checklist_items ORDER BY sort_order, created_at");
@@ -15,7 +16,8 @@ export interface ItemInput {
   note: string;
   group_name: string;
   points: number;
-  weekdays: number;
+  weekdays: number; // 0 = only on `day`
+  day?: string; // the day a one-off item is for (defaults to today)
 }
 
 /**
@@ -32,7 +34,7 @@ export async function saveItem(input: ItemInput, today: string): Promise<void> {
     await exec(
       `INSERT INTO checklist_items (id, title, note, group_name, points, weekdays, sort_order, active_from, created_at, updated_at)
        VALUES ($1,$2,$3,$4,$5,$6,(SELECT COALESCE(MAX(sort_order),0)+1 FROM checklist_items),$7,$8,$8)`,
-      [uuid(), input.title.trim(), note, group, points, input.weekdays, today, now],
+      [uuid(), input.title.trim(), note, group, points, input.weekdays, input.day ?? today, now],
     );
     bump();
     return;
@@ -41,7 +43,8 @@ export async function saveItem(input: ItemInput, today: string): Promise<void> {
   if (!old) return;
   const scoringChanged = old.points !== points || old.weekdays !== input.weekdays;
   // Past days already counted this item (done or not), so keep their totals intact.
-  const hasHistory = old.active_from < today;
+  // One-off items live on a single day and are always edited in place.
+  const hasHistory = old.active_from < today && old.weekdays !== 0;
   if (scoringChanged && hasHistory) {
     const newId = uuid();
     await exec(
@@ -60,6 +63,9 @@ export async function saveItem(input: ItemInput, today: string): Promise<void> {
       "UPDATE checklist_items SET title=$1, note=$2, group_name=$3, points=$4, weekdays=$5, updated_at=$6 WHERE id=$7",
       [input.title.trim(), note, group, points, input.weekdays, now, old.id],
     );
+    // A one-off item turned recurring keeps its first day; a recurring one emptied becomes a one-off today.
+    const activeFrom = old.weekdays !== 0 && input.weekdays === 0 ? today : old.active_from;
+    await exec("UPDATE checklist_items SET active_from = $1 WHERE id = $2", [activeFrom, old.id]);
     await exec("UPDATE checklist_completions SET score = MIN(score, $1) WHERE item_id = $2", [points, old.id]);
   }
   bump();
@@ -82,7 +88,7 @@ export async function setScore(itemId: string, day: string, score: number): Prom
   } else {
     await exec(
       `INSERT INTO checklist_completions (item_id, day, score, completed_at) VALUES ($1,$2,$3,$4)
-       ON CONFLICT(item_id, day) DO UPDATE SET score = excluded.score, completed_at = excluded.completed_at`,
+       ON CONFLICT(item_id, day) DO UPDATE SET score = excluded.score, completed_at = excluded.completed_at, skipped = 0`,
       [itemId, day, Math.round(score), nowIso()],
     );
   }
@@ -93,5 +99,40 @@ export async function reorder(ids: string[]): Promise<void> {
   for (let i = 0; i < ids.length; i++) {
     await exec("UPDATE checklist_items SET sort_order = $1 WHERE id = $2", [i + 1, ids[i]]);
   }
+  bump();
+}
+
+/**
+ * "X" on an undone item: it stops counting on `day` and shows up on the next day.
+ * A one-off item simply moves; a recurring one is skipped for that day and, if it is
+ * not already scheduled the next day, a one-off copy is added there.
+ */
+export async function postponeItem(item: ChecklistItem, day: string): Promise<void> {
+  const next = addDays(day, 1);
+  if (item.weekdays === 0) {
+    await exec("DELETE FROM checklist_completions WHERE item_id = $1", [item.id]);
+    await exec("UPDATE checklist_items SET active_from = $1, updated_at = $2 WHERE id = $3", [next, nowIso(), item.id]);
+    bump();
+    return;
+  }
+  await exec(
+    `INSERT INTO checklist_completions (item_id, day, score, completed_at, skipped) VALUES ($1,$2,0,NULL,1)
+     ON CONFLICT(item_id, day) DO UPDATE SET score = 0, completed_at = NULL, skipped = 1`,
+    [item.id, day],
+  );
+  if (!isActiveOn(item, next)) {
+    const now = nowIso();
+    await exec(
+      `INSERT INTO checklist_items (id, title, note, group_name, points, weekdays, sort_order, active_from, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8,$8)`,
+      [uuid(), item.title, item.note, item.group_name, item.points, item.sort_order, next, now],
+    );
+  }
+  bump();
+}
+
+/** Undo a skip on a recurring item (the copy on the next day, if any, stays). */
+export async function unskip(itemId: string, day: string): Promise<void> {
+  await exec("DELETE FROM checklist_completions WHERE item_id = $1 AND day = $2 AND skipped = 1", [itemId, day]);
   bump();
 }

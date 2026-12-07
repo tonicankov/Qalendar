@@ -96,4 +96,43 @@ export function formatTime(local: string): string {
   return local.length > 10 ? local.slice(11, 16) : "";
 }
 
+/** European numeric date: 07-12-2026 */
+export function formatNumeric(day: string): string {
+  if (!day) return "";
+  return `${day.slice(8, 10)}-${day.slice(5, 7)}-${day.slice(0, 4)}`;
+}
+
+/** Parses dd-mm-yyyy (also / or . separators, 2-digit year) into YYYY-MM-DD, or null. */
+export function parseNumeric(text: string): string | null {
+  const m = text.trim().match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2}|\d{4})$/);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  let y = Number(m[3]);
+  if (y < 100) y += 2000;
+  const date = new Date(y, mo - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
+  return toDay(date);
+}
+
+/** Parses "9", "930", "9:30", "09.30" into "HH:MM" (24 h), or null. */
+export function parseTime(text: string): string | null {
+  const t = text.trim().replace(".", ":");
+  let h: number;
+  let m: number;
+  let mm = t.match(/^(\d{1,2}):(\d{2})$/);
+  if (mm) {
+    h = Number(mm[1]);
+    m = Number(mm[2]);
+  } else if ((mm = t.match(/^(\d{1,2})$/))) {
+    h = Number(mm[1]);
+    m = 0;
+  } else if ((mm = t.match(/^(\d{1,2})(\d{2})$/))) {
+    h = Number(mm[1]);
+    m = Number(mm[2]);
+  } else return null;
+  if (h > 23 || m > 59) return null;
+  return `${pad(h)}:${pad(m)}`;
+}
+
 export { WEEKDAYS, MONTHS };

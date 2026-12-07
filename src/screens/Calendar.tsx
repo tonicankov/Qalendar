@@ -5,6 +5,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import listPlugin from "@fullcalendar/list";
 import interactionPlugin from "@fullcalendar/interaction";
 import type { EventInput as FcEventInput } from "@fullcalendar/core";
+import enGbLocale from "@fullcalendar/core/locales/en-gb";
 import { useDataVersion } from "../db";
 import { addDays, parseDay, toDay, toLocalDateTime, WEEKDAYS } from "../domain/dates";
 import { buildRrule, describeRepeat, parseRrule, RepeatSpec } from "../domain/recurrence";
@@ -22,7 +23,7 @@ import {
   saveSeriesEdit,
   SeriesScope,
 } from "../repo/events";
-import { confirmAction, Field, Modal } from "../components/ui";
+import { confirmAction, DateInput, Field, Modal, TimeInput } from "../components/ui";
 
 export interface EditTarget {
   event: EventFull | null; // null = new
@@ -57,15 +58,15 @@ export function CalendarScreen(props: { today: string; onOpenPerson: (id: string
   const fetchEvents = (info: { start: Date; end: Date }, success: (e: FcEventInput[]) => void) => {
     const from = toLocalDateTime(info.start);
     const to = toLocalDateTime(info.end);
-    const visible = events.filter((e) => !hidden.has(e.category_id ?? "none"));
+    const visible = events;
     const out: FcEventInput[] = occurrences(visible, from, to).map((o) => ({
       id: `${o.event.id}|${o.start}`,
       title: o.event.title,
       start: o.start,
       end: o.event.all_day ? addDays(o.end, 1) : o.end,
       allDay: !!o.event.all_day,
-      backgroundColor: catColor.get(o.event.category_id ?? "") ?? "#7a7f8a",
-      borderColor: catColor.get(o.event.category_id ?? "") ?? "#7a7f8a",
+      backgroundColor: EVENT_COLOR,
+      borderColor: EVENT_COLOR,
       extendedProps: { kind: "event", eventId: o.event.id, occStart: o.start, recurring: !!o.event.rrule },
     }));
     if (showBirthdays) {
@@ -82,8 +83,8 @@ export function CalendarScreen(props: { today: string; onOpenPerson: (id: string
               start: d,
               allDay: true,
               editable: false,
-              backgroundColor: "#c2557a",
-              borderColor: "#c2557a",
+              backgroundColor: BIRTHDAY_COLOR,
+              borderColor: BIRTHDAY_COLOR,
               extendedProps: { kind: "birthday", contactId: c.id },
             });
           }
@@ -119,24 +120,9 @@ export function CalendarScreen(props: { today: string; onOpenPerson: (id: string
       <div className="screen-head">
         <h1>Calendar</h1>
         <div className="head-actions">
-          {categories.map((c) => (
-            <label key={c.id} className="cat-toggle">
-              <input
-                type="checkbox"
-                checked={!hidden.has(c.id)}
-                onChange={() => {
-                  const n = new Set(hidden);
-                  n.has(c.id) ? n.delete(c.id) : n.add(c.id);
-                  setHidden(n);
-                }}
-              />
-              <span className="dot" style={{ background: c.color }} />
-              {c.name}
-            </label>
-          ))}
           <label className="cat-toggle">
             <input type="checkbox" checked={showBirthdays} onChange={() => setShowBirthdays(!showBirthdays)} />
-            <span className="dot" style={{ background: "#c2557a" }} />
+            <span className="dot" style={{ background: BIRTHDAY_COLOR }} />
             Birthdays
           </label>
           <button
@@ -151,6 +137,7 @@ export function CalendarScreen(props: { today: string; onOpenPerson: (id: string
         <FullCalendar
           ref={calRef}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
+          locale={enGbLocale}
           initialView="timeGridWeek"
           headerToolbar={{ left: "prev,next today", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth,listWeek" }}
           buttonText={{ today: "Today", day: "Day", week: "Week", month: "Month", list: "Agenda" }}
@@ -194,6 +181,9 @@ export function CalendarScreen(props: { today: string; onOpenPerson: (id: string
     </div>
   );
 }
+
+export const EVENT_COLOR = "#3b6fd8";
+export const BIRTHDAY_COLOR = "#c2557a";
 
 export function defaultDraft(today: string, categories: Category[]): Partial<EventInput> {
   const now = new Date();
@@ -323,8 +313,6 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
     props.onClose();
   };
 
-  const linked = props.contacts.filter((c) => f.contactIds.includes(c.id));
-  const available = props.contacts.filter((c) => !f.contactIds.includes(c.id));
 
   return (
     <Modal
@@ -361,11 +349,11 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
           <input autoFocus value={f.title} onChange={(e) => set({ title: e.target.value })} onKeyDown={(e) => e.key === "Enter" && void save()} />
         </Field>
         <Field label="Start date">
-          <input type="date" value={startDay} onChange={(e) => setStart(e.target.value, startTime)} />
+          <DateInput value={startDay} onChange={(v) => setStart(v, startTime)} />
         </Field>
         {!f.all_day && (
           <Field label="Start time">
-            <input type="time" value={startTime} onChange={(e) => setStart(startDay, e.target.value)} />
+            <TimeInput value={startTime} onChange={(v) => setStart(startDay, v)} />
           </Field>
         )}
         <Field label="All day">
@@ -382,23 +370,13 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
           />
         </Field>
         <Field label="End date">
-          <input type="date" value={endDay} min={startDay} onChange={(e) => set({ end_at: f.all_day ? e.target.value : `${e.target.value}T${endTime}` })} />
+          <DateInput value={endDay} min={startDay} onChange={(v) => set({ end_at: f.all_day ? v : `${v}T${endTime}` })} />
         </Field>
         {!f.all_day && (
           <Field label="End time">
-            <input type="time" value={endTime} onChange={(e) => set({ end_at: `${endDay}T${e.target.value}` })} />
+            <TimeInput value={endTime} onChange={(v) => set({ end_at: `${endDay}T${v}` })} />
           </Field>
         )}
-        <Field label="Category">
-          <select value={f.category_id ?? ""} onChange={(e) => set({ category_id: e.target.value || null })}>
-            <option value="">None</option>
-            {props.categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
         <Field label="Reminder">
           <select
             value={f.reminder_minutes === null ? "" : String(f.reminder_minutes)}
@@ -464,7 +442,7 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
                   <option value="count">for</option>
                 </select>
                 {repeat.endKind === "until" && (
-                  <input type="date" value={repeat.until} min={startDay} onChange={(e) => setRepeat({ ...repeat, until: e.target.value })} />
+                  <DateInput value={repeat.until} min={startDay} onChange={(v) => setRepeat({ ...repeat, until: v })} />
                 )}
                 {repeat.endKind === "count" && (
                   <>
@@ -483,35 +461,6 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
           </div>
         </Field>
 
-        <Field label="With people" full hint="When the event ends, Qalendar logs that you were in touch with them">
-          <div className="people-pick">
-            {linked.map((c) => (
-              <span key={c.id} className="chip">
-                {fullName(c)}
-                <button className="chip-x" type="button" onClick={() => set({ contactIds: f.contactIds.filter((x) => x !== c.id) })}>
-                  ×
-                </button>
-              </span>
-            ))}
-            <select
-              value=""
-              onChange={(e) => e.target.value && set({ contactIds: [...f.contactIds, e.target.value] })}
-            >
-              <option value="">+ Add person</option>
-              {available.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {fullName(c)}
-                </option>
-              ))}
-            </select>
-            {f.contactIds.length > 0 && (
-              <label className="inline-check">
-                <input type="checkbox" checked={f.counts_as_contact} onChange={(e) => set({ counts_as_contact: e.target.checked })} />
-                Counts as keeping in touch
-              </label>
-            )}
-          </div>
-        </Field>
         <Field label="Notes" full>
           <textarea rows={3} value={f.notes} onChange={(e) => set({ notes: e.target.value })} />
         </Field>

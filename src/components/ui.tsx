@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { formatNumeric, parseNumeric, parseTime } from "../domain/dates";
 
 export function Modal(props: {
   title: string;
@@ -199,4 +200,130 @@ export function PointsPicker(props: { max: number; value: number; onChange: (v: 
 
 export function confirmAction(message: string): boolean {
   return window.confirm(message);
+}
+
+/**
+ * European date field: shows and accepts dd-mm-yyyy, with a calendar button.
+ * `value` and `onChange` use YYYY-MM-DD ("" = empty).
+ */
+export function DateInput(props: { value: string; onChange: (v: string) => void; min?: string; max?: string; allowEmpty?: boolean }) {
+  const [text, setText] = useState(formatNumeric(props.value));
+  const pickerRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setText(formatNumeric(props.value)), [props.value]);
+  const commit = () => {
+    if (!text.trim() && props.allowEmpty) {
+      if (props.value) props.onChange("");
+      return;
+    }
+    const parsed = parseNumeric(text);
+    if (parsed && (!props.min || parsed >= props.min) && (!props.max || parsed <= props.max)) {
+      if (parsed !== props.value) props.onChange(parsed);
+      setText(formatNumeric(parsed));
+    } else {
+      setText(formatNumeric(props.value));
+    }
+  };
+  return (
+    <div className="date-input">
+      <input
+        value={text}
+        placeholder="dd-mm-yyyy"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="date-btn"
+        aria-label="Pick a date"
+        onClick={() => {
+          const el = pickerRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
+          try {
+            el?.showPicker?.();
+          } catch {
+            el?.focus();
+          }
+        }}
+      >
+        ▦
+      </button>
+      <input
+        ref={pickerRef}
+        type="date"
+        className="date-native"
+        tabIndex={-1}
+        value={props.value}
+        min={props.min}
+        max={props.max}
+        onChange={(e) => e.target.value && props.onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+/** 24-hour time field (HH:MM). `value` "" = empty when allowEmpty. */
+export function TimeInput(props: { value: string; onChange: (v: string) => void; allowEmpty?: boolean }) {
+  const [text, setText] = useState(props.value);
+  useEffect(() => setText(props.value), [props.value]);
+  const commit = () => {
+    if (!text.trim() && props.allowEmpty) {
+      if (props.value) props.onChange("");
+      return;
+    }
+    const t = parseTime(text);
+    if (t) {
+      if (t !== props.value) props.onChange(t);
+      setText(t);
+    } else setText(props.value);
+  };
+  return (
+    <input
+      className="time-input"
+      value={text}
+      placeholder="hh:mm"
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+}
+
+export function Avatar(props: { first: string; last: string; photo?: string | null; large?: boolean }) {
+  const cls = `avatar ${props.large ? "avatar-lg" : ""}`;
+  if (props.photo) return <img className={`${cls} avatar-img`} src={props.photo} alt="" />;
+  return <div className={cls}>{`${props.first[0] ?? ""}${props.last[0] ?? ""}`.toUpperCase()}</div>;
+}
+
+/** Reads an image file and returns a square-cropped 256 px JPEG data URL. */
+export function imageFileToDataUrl(file: File, size = 256): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("no canvas"));
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read that image"));
+    };
+    img.src = url;
+  });
 }

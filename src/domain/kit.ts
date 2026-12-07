@@ -35,6 +35,7 @@ export function computeKit(input: KitInput, today: string, dueSoonDays = 3): Kit
 
 export const CADENCE_OPTIONS: { label: string; days: number | null }[] = [
   { label: "No reminder", days: null },
+  { label: "Every 3 days", days: 3 },
   { label: "Weekly", days: 7 },
   { label: "Every 2 weeks", days: 14 },
   { label: "Monthly", days: 30 },

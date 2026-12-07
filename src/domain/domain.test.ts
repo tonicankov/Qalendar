@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, logicalToday, startOfWeek, endOfMonth, weekdayIndex } from "./dates";
+import { addDays, logicalToday, startOfWeek, endOfMonth, weekdayIndex, parseNumeric, formatNumeric, parseTime } from "./dates";
 import { computeKit } from "./kit";
 import { ChecklistItem, isActiveOn, scoreRange, streak } from "./checklist";
 
@@ -74,5 +74,31 @@ describe("checklist", () => {
     expect(streak(it1, c, "2026-12-03")).toBe(2);
     expect(streak(it1, c, "2026-12-04")).toBe(2); // today unfinished does not break it
     expect(streak(it1, c, "2026-12-05")).toBe(0);
+  });
+});
+
+describe("patch 0.1.1", () => {
+  const item = (p: Partial<ChecklistItem>): ChecklistItem => ({
+    id: "a", title: "x", note: null, group_name: null, points: 3, weekdays: 0,
+    sort_order: 0, active_from: "2026-12-07", retired_at: null, ...p,
+  });
+  it("one-off items only count on their own day", () => {
+    expect(isActiveOn(item({}), "2026-12-07")).toBe(true);
+    expect(isActiveOn(item({}), "2026-12-08")).toBe(false);
+    expect(isActiveOn(item({}), "2026-12-06")).toBe(false);
+  });
+  it("skipped days do not count", () => {
+    const s = scoreRange([item({ weekdays: 127 })], [{ item_id: "a", day: "2026-12-07", score: 0, completed_at: null, skipped: 1 }], "2026-12-07", "2026-12-07");
+    expect(s.possible).toBe(0);
+    expect(s.pct).toBe(null);
+  });
+  it("parses European dates and 24h times", () => {
+    expect(parseNumeric("07-12-2026")).toBe("2026-12-07");
+    expect(parseNumeric("7/12/26")).toBe("2026-12-07");
+    expect(parseNumeric("31-02-2026")).toBe(null);
+    expect(formatNumeric("2026-12-07")).toBe("07-12-2026");
+    expect(parseTime("930")).toBe("09:30");
+    expect(parseTime("18")).toBe("18:00");
+    expect(parseTime("25:00")).toBe(null);
   });
 });

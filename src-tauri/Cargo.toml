@@ -1,6 +1,6 @@
 [package]
 name = "qalendar"
-version = "0.1.0"
+version = "0.1.1"
 description = "Qalendar - offline calendar, network and daily checklist"
 authors = ["Antoniy Tsankov"]
 edition = "2021"

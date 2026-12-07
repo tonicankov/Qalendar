@@ -1,7 +1,7 @@
 // Recurrence expansion on local wall-clock times (RFC 5545 RRULE via rrule.js).
 // rrule.js works in UTC, so local times are mapped to "floating" UTC dates and back.
 import { RRule, Weekday } from "rrule";
-import { addDays, pad, parseLocal } from "./dates";
+import { addDays, formatDay, pad, parseLocal } from "./dates";
 
 export interface SeriesLike {
   start_at: string; // YYYY-MM-DDTHH:MM, or YYYY-MM-DD when all-day
@@ -144,9 +144,15 @@ export function truncateRrule(rrule: string, day: string): string {
 
 export function describeRepeat(rrule: string | null): string {
   if (!rrule) return "";
-  try {
-    return RRule.fromString(rrule).toText();
-  } catch {
-    return "Repeats";
+  const r = parseRrule(rrule, "2000-01-03");
+  if (r.freq === "none") return "";
+  const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[r.freq];
+  let text = r.interval > 1 ? `Every ${r.interval} ${unit}s` : `Every ${unit}`;
+  if (r.freq === "weekly" && r.weekdays.length) {
+    const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    text += ` on ${[...r.weekdays].sort().map((i) => names[i]).join(", ")}`;
   }
+  if (r.endKind === "until") text += ` until ${formatDay(r.until)}`;
+  if (r.endKind === "count") text += `, ${r.count} times`;
+  return text;
 }

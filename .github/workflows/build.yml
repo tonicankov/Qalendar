@@ -59,6 +59,7 @@ jobs:
         run: |
           mkdir out
           cp src-tauri/target/release/bundle/nsis/*.exe out/
+          cp src-tauri/target/release/qalendar.exe out/
           cd out
           git init -q
           git config user.name "github-actions[bot]"

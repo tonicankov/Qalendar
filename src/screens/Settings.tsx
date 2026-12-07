@@ -15,7 +15,7 @@ import { Category, deleteCategory, listCategories, saveCategory } from "../repo/
 import { getAllSettings, setSetting } from "../repo/settings";
 import { autostartEnabled, backupToFile, dataFolder, exportJson, restoreFromFile, setAutostart } from "../system";
 import { bump } from "../db";
-import { confirmAction, Field } from "../components/ui";
+import { confirmAction, Field, TimeInput } from "../components/ui";
 
 export function SettingsScreen(props: { onSettingsChanged: () => void }) {
   const version = useDataVersion();
@@ -26,6 +26,12 @@ export function SettingsScreen(props: { onSettingsChanged: () => void }) {
   const [auto, setAuto] = useState(false);
   const [folder, setFolder] = useState("");
   const [msg, setMsg] = useState("");
+  const [newType, setNewType] = useState("");
+  const addType = async () => {
+    if (!newType.trim()) return;
+    await saveRelationshipType({ name: newType.trim(), default_cadence_days: null });
+    setNewType("");
+  };
 
   useEffect(() => {
     void getAllSettings().then(setS);
@@ -92,54 +98,31 @@ export function SettingsScreen(props: { onSettingsChanged: () => void }) {
               <input type="number" min={0} max={30} value={s.due_soon_days ?? "3"} onChange={(e) => void update("due_soon_days", e.target.value)} />
             </Field>
             <Field label="Keep-in-touch digest at" hint="Empty = off">
-              <input type="time" value={s.digest_time ?? ""} onChange={(e) => void update("digest_time", e.target.value)} />
+              <TimeInput value={s.digest_time ?? ""} allowEmpty onChange={(v) => void update("digest_time", v)} />
             </Field>
             <Field label="Checklist reminder at" hint="Only if items are left; empty = off">
-              <input type="time" value={s.checklist_reminder_time ?? ""} onChange={(e) => void update("checklist_reminder_time", e.target.value)} />
+              <TimeInput value={s.checklist_reminder_time ?? ""} allowEmpty onChange={(v) => void update("checklist_reminder_time", v)} />
             </Field>
           </div>
         </section>
 
         <section className="card">
-          <h3>Calendar categories</h3>
-          {cats.map((c) => (
-            <div key={c.id} className="setting-row">
-              <input type="color" value={c.color} onChange={(e) => void saveCategory({ ...c, color: e.target.value })} />
-              <input defaultValue={c.name} onBlur={(e) => e.target.value.trim() && e.target.value !== c.name && void saveCategory({ ...c, name: e.target.value.trim() })} />
-              <button className="link-btn danger" onClick={() => confirmAction(`Delete category "${c.name}"? Its events stay, uncategorised.`) && void deleteCategory(c.id)}>
-                Delete
-              </button>
-            </div>
-          ))}
-          <button className="btn" onClick={() => void saveCategory({ name: "New category", color: "#8a63d2" })}>
-            Add category
-          </button>
-        </section>
-
-        <section className="card">
           <h3>Relationship types</h3>
-          <p className="muted small">The default keep-in-touch cadence applies to new people of that type.</p>
+          <p className="muted small">Your own labels. Typing a new one on a person also adds it here.</p>
           {types.map((t) => (
             <div key={t.id} className="setting-row">
               <input defaultValue={t.name} onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && void saveRelationshipType({ ...t, name: e.target.value.trim() })} />
-              <select
-                value={t.default_cadence_days ?? ""}
-                onChange={(e) => void saveRelationshipType({ ...t, default_cadence_days: e.target.value ? Number(e.target.value) : null })}
-              >
-                {CADENCE_OPTIONS.map((o) => (
-                  <option key={o.label} value={o.days ?? ""}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <button className="link-btn danger" onClick={() => confirmAction(`Delete "${t.name}"?`) && void deleteRelationshipType(t.id)}>
+              <button className="link-btn danger" onClick={() => confirmAction(`Delete "${t.name}"? People keep everything else.`) && void deleteRelationshipType(t.id)}>
                 Delete
               </button>
             </div>
           ))}
-          <button className="btn" onClick={() => void saveRelationshipType({ name: `Type ${types.length + 1}`, default_cadence_days: 30 })}>
-            Add type
-          </button>
+          <div className="setting-row">
+            <input value={newType} onChange={(e) => setNewType(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void addType()} />
+            <button className="btn" onClick={() => void addType()} disabled={!newType.trim()}>
+              Add type
+            </button>
+          </div>
         </section>
 
         <section className="card">

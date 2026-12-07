@@ -5,6 +5,7 @@ import {
   ChecklistItem,
   Completion,
   indexCompletions,
+  isSkipped,
   itemsForDay,
   scoreFor,
   scoreRange,
@@ -21,7 +22,7 @@ import {
   startOfWeek,
   WEEKDAYS,
 } from "../domain/dates";
-import { listCompletions, listItems, retireItem, saveItem, setScore } from "../repo/checklist";
+import { listCompletions, listItems, postponeItem, retireItem, saveItem, setScore, unskip } from "../repo/checklist";
 import { confirmAction, Empty, Field, Modal, PointsPicker, Ring } from "../components/ui";
 
 const HISTORY_WEEKS = 18;
@@ -94,6 +95,20 @@ export function DayList(props: {
             const full = score >= it.points;
             const partial = score > 0 && !full;
             const st = streak(it, props.completions, props.today);
+            if (isSkipped(map, it.id, props.day)) {
+              return (
+                <div key={it.id} className="check-row skipped">
+                  <span className="check-box skip-box">✕</span>
+                  <div className="check-main">
+                    <div className="check-title">{it.title}</div>
+                    <div className="check-note">Moved to {formatShort(addDays(props.day, 1))}; not counted this day</div>
+                  </div>
+                  <button className="link-btn" onClick={() => void unskip(it.id, props.day)}>
+                    Undo
+                  </button>
+                </div>
+              );
+            }
             return (
               <div key={it.id} className={`check-row ${full ? "done" : ""}`}>
                 <button
@@ -109,6 +124,16 @@ export function DayList(props: {
                 </div>
                 {!props.compact && st > 1 && <span className="streak" title="Days in a row at full points">{st} day streak</span>}
                 <PointsPicker max={it.points} value={Math.min(score, it.points)} onChange={(v) => void setScore(it.id, props.day, v)} small />
+                {!full && (
+                  <button
+                    className="x-btn"
+                    title="Not done: move it to the next day"
+                    aria-label={`Move ${it.title} to the next day`}
+                    onClick={() => void postponeItem(it, props.day)}
+                  >
+                    ✕
+                  </button>
+                )}
                 {props.onEdit && (
                   <button className="link-btn" onClick={() => props.onEdit!(it)}>
                     Edit
@@ -191,11 +216,11 @@ export function ChecklistScreen(props: { today: string }) {
         <section className="card">
           <h3>Items</h3>
           <p className="muted small">
-            Tick an item for full points, or pick a partial score, for example 4 of 5 if a deploy was a day late.
+            Tick for full points, pick a partial score, or press ✕ on an undone item to move it to the next day.
           </p>
           {activeToday.length === 0 && items.length === 0 ? (
             <Empty title="No checklist items yet" action={<button className="btn btn-primary" onClick={() => setEditing("new")}>Add your first item</button>}>
-              Items repeat every day (or on the weekdays you pick) and are worth 1 to 5 points.
+              New items are for one day; pick weekdays to make them repeat.
             </Empty>
           ) : (
             <DayList items={items} completions={completions} day={day} today={props.today} onEdit={(it) => setEditing(it)} />
@@ -219,6 +244,7 @@ export function ChecklistScreen(props: { today: string }) {
         <ItemEditor
           item={editing === "new" ? null : editing}
           today={props.today}
+          day={day}
           groups={[...new Set(items.map((i) => i.group_name).filter(Boolean) as string[])]}
           onClose={() => setEditing(null)}
         />
@@ -227,16 +253,17 @@ export function ChecklistScreen(props: { today: string }) {
   );
 }
 
-function ItemEditor(props: { item: ChecklistItem | null; today: string; groups: string[]; onClose: () => void }) {
+function ItemEditor(props: { item: ChecklistItem | null; today: string; day: string; groups: string[]; onClose: () => void }) {
   const it = props.item;
   const [title, setTitle] = useState(it?.title ?? "");
   const [note, setNote] = useState(it?.note ?? "");
   const [group, setGroup] = useState(it?.group_name ?? "");
   const [points, setPoints] = useState(it?.points ?? 1);
-  const [weekdays, setWeekdays] = useState(it?.weekdays ?? ALL_WEEKDAYS);
+  // New items are one-offs for the day being viewed; pick weekdays to make them repeat.
+  const [weekdays, setWeekdays] = useState(it?.weekdays ?? 0);
   const save = async () => {
     if (!title.trim()) return;
-    await saveItem({ id: it?.id, title, note, group_name: group, points, weekdays: weekdays || ALL_WEEKDAYS }, props.today);
+    await saveItem({ id: it?.id, title, note, group_name: group, points, weekdays, day: props.day }, props.today);
     props.onClose();
   };
   return (
@@ -268,9 +295,9 @@ function ItemEditor(props: { item: ChecklistItem | null; today: string; groups: 
     >
       <div className="form-grid">
         <Field label="Title" full>
-          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Deploy a project, Laundry" onKeyDown={(e) => e.key === "Enter" && void save()} />
+          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} />
         </Field>
-        <Field label="Points" hint="1 = small chore, 5 = big win" full>
+        <Field label="Points" full>
           <div className="points">
             {[1, 2, 3, 4, 5].map((p) => (
               <button key={p} type="button" className={`pt ${points === p ? "pt-on" : ""}`} onClick={() => setPoints(p)}>
@@ -279,7 +306,7 @@ function ItemEditor(props: { item: ChecklistItem | null; today: string; groups: 
             ))}
           </div>
         </Field>
-        <Field label="Group" hint="Optional, e.g. Morning or Evening">
+        <Field label="Group">
           <input list="groups" value={group} onChange={(e) => setGroup(e.target.value)} />
           <datalist id="groups">
             {props.groups.map((g) => (
@@ -287,7 +314,9 @@ function ItemEditor(props: { item: ChecklistItem | null; today: string; groups: 
             ))}
           </datalist>
         </Field>
-        <Field label={`Days: ${weekdaysLabel(weekdays)}`}>
+        <Field
+          label={`Repeats: ${weekdays === 0 ? `no, only ${formatShort(it?.weekdays === 0 ? it.active_from : props.day)}` : weekdaysLabel(weekdays)}`}
+        >
           <div className="weekday-pick">
             {WEEKDAYS.map((d, i) => (
               <button
