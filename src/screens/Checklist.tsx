@@ -22,8 +22,8 @@ import {
   startOfWeek,
   WEEKDAYS,
 } from "../domain/dates";
-import { listCompletions, listItems, postponeItem, retireItem, saveItem, setScore, unskip } from "../repo/checklist";
-import { confirmAction, Empty, Field, Modal, PointsPicker, Ring } from "../components/ui";
+import { listCompletions, listItems, deleteItem, deleteItemDay, deleteItemFrom, postponeItem, saveItem, setScore, unskip } from "../repo/checklist";
+import { Empty, Field, Modal, PointsPicker, Ring } from "../components/ui";
 
 const HISTORY_WEEKS = 18;
 
@@ -291,18 +291,20 @@ function ItemEditor(props: { item: ChecklistItem | null; today: string; day: str
       onClose={props.onClose}
       footer={
         <>
-          {it && (
-            <button
-              className="btn btn-danger"
-              onClick={async () => {
-                if (confirmAction(`Remove "${it.title}" from today on? Past days keep their scores.`)) {
-                  await retireItem(it, props.today);
-                  props.onClose();
-                }
-              }}
-            >
-              Remove
+          {it && it.weekdays === 0 && (
+            <button className="btn btn-danger" onClick={async () => { await deleteItem(it); props.onClose(); }}>
+              Delete
             </button>
+          )}
+          {it && it.weekdays !== 0 && (
+            <>
+              <button className="btn btn-danger" onClick={async () => { await deleteItemDay(it, props.day); props.onClose(); }}>
+                Delete this day
+              </button>
+              <button className="btn btn-danger" onClick={async () => { await deleteItemFrom(it, props.day); props.onClose(); }}>
+                Delete from this day on
+              </button>
+            </>
           )}
           <span className="spacer" />
           <button className="btn" onClick={props.onClose}>Cancel</button>

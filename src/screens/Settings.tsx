@@ -16,7 +16,7 @@ import { Category, deleteCategory, listCategories, saveCategory } from "../repo/
 import { getAllSettings, setSetting } from "../repo/settings";
 import { autostartEnabled, backupToFile, dataFolder, exportJson, restoreFromFile, setAutostart } from "../system";
 import { bump } from "../db";
-import { confirmAction, Field, TimeInput } from "../components/ui";
+import { Field, TimeInput } from "../components/ui";
 
 export function SettingsScreen(props: { onSettingsChanged: () => void }) {
   const version = useDataVersion();
@@ -124,7 +124,7 @@ export function SettingsScreen(props: { onSettingsChanged: () => void }) {
           {types.map((t) => (
             <div key={t.id} className="setting-row">
               <input defaultValue={t.name} onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && void saveRelationshipType({ ...t, name: e.target.value.trim() })} />
-              <button className="link-btn danger" onClick={() => confirmAction(`Delete "${t.name}"? People keep everything else.`) && void deleteRelationshipType(t.id)}>
+              <button className="link-btn danger" onClick={() => void deleteRelationshipType(t.id)}>
                 Delete
               </button>
             </div>
@@ -155,9 +155,7 @@ export function SettingsScreen(props: { onSettingsChanged: () => void }) {
             <button
               className="btn"
               onClick={async () => {
-                if (confirmAction("Restoring replaces all current data with the backup and restarts Qalendar. Continue?")) {
-                  await restoreFromFile();
-                }
+                await restoreFromFile();
               }}
             >
               Restore from backup...

@@ -3,7 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useDataVersion } from "../db";
 import { formatShort } from "../domain/dates";
 import { deleteJob, Job, JobInput, JobStatus, JOB_STATUSES, listJobs, saveJob, setJobStatus } from "../repo/jobs";
-import { confirmAction, DateInput, Empty, Field, Modal } from "../components/ui";
+import { DateInput, Empty, Field, Modal } from "../components/ui";
 
 export function JobsScreen(props: { today: string }) {
   const version = useDataVersion();
@@ -150,10 +150,8 @@ function JobEditor(props: { job: Job | null; today: string; onClose: () => void 
             <button
               className="btn btn-danger"
               onClick={async () => {
-                if (confirmAction(`Delete the application at ${j.company}?`)) {
-                  await deleteJob(j.id);
-                  props.onClose();
-                }
+                await deleteJob(j.id);
+                props.onClose();
               }}
             >
               Delete

@@ -129,6 +129,12 @@ pub fn run() {
             sql: include_str!("../migrations/003_jobs.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "delete single days of checklist items",
+            sql: include_str!("../migrations/004_delete_days.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

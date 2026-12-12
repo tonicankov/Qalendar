@@ -198,10 +198,6 @@ export function PointsPicker(props: { max: number; value: number; onChange: (v: 
   );
 }
 
-export function confirmAction(message: string): boolean {
-  return window.confirm(message);
-}
-
 /**
  * European date field: shows and accepts dd-mm-yyyy, with a calendar button.
  * `value` and `onChange` use YYYY-MM-DD ("" = empty).

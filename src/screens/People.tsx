@@ -31,7 +31,6 @@ import {
 } from "../repo/contacts";
 import {
   Avatar,
-  confirmAction,
   DateInput,
   Empty,
   Field,
@@ -144,7 +143,7 @@ export function PeopleScreen(props: { today: string; dueSoonDays: number; openId
               </button>
               <button
                 className="chip-x"
-                onClick={() => confirmAction(`Delete smart list "${s.name}"?`) && void deleteSmartList(s.id)}
+                onClick={() => void deleteSmartList(s.id)}
                 aria-label={`Delete ${s.name}`}
               >
                 ×
@@ -345,7 +344,7 @@ function ContactDetail(props: {
               <span className="tl-date">{formatShort(h.occurred_on)} {h.occurred_on.slice(0, 4)}</span>
               <span className="tl-channel">{h.channel}</span>
               <span className="tl-note">{h.note}</span>
-              <button className="link-btn" onClick={() => confirmAction("Delete this interaction?") && void deleteInteraction(h.id)}>
+              <button className="link-btn" onClick={() => void deleteInteraction(h.id)}>
                 Delete
               </button>
             </li>
@@ -492,11 +491,9 @@ function ContactEditor(props: {
               <button
                 className="btn btn-danger"
                 onClick={async () => {
-                  if (confirmAction(`Delete ${fullName(c)} and their history? This cannot be undone.`)) {
-                    await deleteContact(c.id);
-                    props.onRemoved();
-                    props.onClose();
-                  }
+                  await deleteContact(c.id);
+                  props.onRemoved();
+                  props.onClose();
                 }}
               >
                 Delete

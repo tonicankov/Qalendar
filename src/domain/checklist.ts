@@ -11,6 +11,7 @@ export interface ChecklistItem {
   sort_order: number;
   active_from: string;
   retired_at: string | null;
+  skip_days?: string | null; // comma-separated days deleted from a repeating item
 }
 
 export interface Completion {
@@ -25,6 +26,7 @@ export const ALL_WEEKDAYS = 127;
 
 /** Is the item part of the checklist on this day? */
 export function isActiveOn(item: ChecklistItem, day: string): boolean {
+  if (item.skip_days && item.skip_days.split(",").includes(day)) return false;
   if (item.weekdays === 0) return day === item.active_from && !(item.retired_at && day >= item.retired_at);
   if (day < item.active_from) return false;
   if (item.retired_at && day >= item.retired_at) return false;

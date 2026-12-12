@@ -13,6 +13,7 @@ import { Contact, fullName, listContacts } from "../repo/contacts";
 import {
   Category,
   deleteEvent,
+  deleteSeriesFrom,
   addExdate,
   EventFull,
   EventInput,
@@ -23,7 +24,7 @@ import {
   saveSeriesEdit,
   SeriesScope,
 } from "../repo/events";
-import { confirmAction, DateInput, Field, Modal, TimeInput } from "../components/ui";
+import { DateInput, Field, Modal, TimeInput } from "../components/ui";
 
 export interface EditTarget {
   event: EventFull | null; // null = new
@@ -301,15 +302,16 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
     props.onClose();
   };
 
-  const remove = async () => {
+  const removeOne = async () => {
     if (!ev) return;
-    if (ev.rrule && props.target.occurrenceStart) {
-      const all = confirmAction("Delete the whole series? Choose Cancel to delete only this occurrence.");
-      if (all) await deleteEvent(ev.id);
-      else await addExdate(ev, props.target.occurrenceStart);
-    } else if (confirmAction(`Delete "${ev.title}"?`)) {
-      await deleteEvent(ev.id);
-    } else return;
+    if (ev.rrule && props.target.occurrenceStart) await addExdate(ev, props.target.occurrenceStart);
+    else await deleteEvent(ev.id);
+    props.onClose();
+  };
+
+  const removeFollowing = async () => {
+    if (!ev || !props.target.occurrenceStart) return;
+    await deleteSeriesFrom(ev, props.target.occurrenceStart);
     props.onClose();
   };
 
@@ -330,10 +332,20 @@ export function EventEditor(props: { target: EditTarget; categories: Category[];
           </>
         ) : (
           <>
-            {ev && (
-              <button className="btn btn-danger" onClick={() => void remove()}>
+            {ev && !(ev.rrule && props.target.occurrenceStart) && (
+              <button className="btn btn-danger" onClick={() => void removeOne()}>
                 Delete
               </button>
+            )}
+            {ev && ev.rrule && props.target.occurrenceStart && (
+              <>
+                <button className="btn btn-danger" onClick={() => void removeOne()}>
+                  Delete this one
+                </button>
+                <button className="btn btn-danger" onClick={() => void removeFollowing()}>
+                  Delete from here on
+                </button>
+              </>
             )}
             <span className="spacer" />
             <button className="btn" onClick={props.onClose}>Cancel</button>

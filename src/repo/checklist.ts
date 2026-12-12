@@ -71,14 +71,28 @@ export async function saveItem(input: ItemInput, today: string): Promise<void> {
   bump();
 }
 
-/** Removes an item from today onward; past days keep it. Deletes it outright if it has no past. */
-export async function retireItem(item: ChecklistItem, today: string): Promise<void> {
-  if (item.active_from >= today) {
-    await exec("DELETE FROM checklist_items WHERE id = $1", [item.id]);
-  } else {
-    await exec("UPDATE checklist_items SET retired_at = $1, updated_at = $2 WHERE id = $3", [today, nowIso(), item.id]);
-    await exec("DELETE FROM checklist_completions WHERE item_id = $1 AND day >= $2", [item.id, today]);
-  }
+/** Deletes an item completely, with all its scores. Used for one-off items. */
+export async function deleteItem(item: ChecklistItem): Promise<void> {
+  await exec("DELETE FROM checklist_completions WHERE item_id = $1", [item.id]);
+  await exec("DELETE FROM checklist_items WHERE id = $1", [item.id]);
+  bump();
+}
+
+/** Deletes one day of a repeating item; every other day is untouched. */
+export async function deleteItemDay(item: ChecklistItem, day: string): Promise<void> {
+  const days = (item.skip_days ?? "").split(",").filter(Boolean);
+  if (!days.includes(day)) days.push(day);
+  await exec("UPDATE checklist_items SET skip_days = $1, updated_at = $2 WHERE id = $3", [days.join(","), nowIso(), item.id]);
+  await exec("DELETE FROM checklist_completions WHERE item_id = $1 AND day = $2", [item.id, day]);
+  bump();
+}
+
+/** Deletes a repeating item from `day` onward. Days before `day` keep it and their scores. */
+export async function deleteItemFrom(item: ChecklistItem, day: string): Promise<void> {
+  if (day <= item.active_from) return deleteItem(item);
+  const until = item.retired_at && item.retired_at < day ? item.retired_at : day;
+  await exec("UPDATE checklist_items SET retired_at = $1, updated_at = $2 WHERE id = $3", [until, nowIso(), item.id]);
+  await exec("DELETE FROM checklist_completions WHERE item_id = $1 AND day >= $2", [item.id, day]);
   bump();
 }
 

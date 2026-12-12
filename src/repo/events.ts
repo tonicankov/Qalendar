@@ -140,6 +140,18 @@ export async function addExdate(ev: EventRow, occurrenceStart: string): Promise<
   bump();
 }
 
+/** Deletes a repeating event from this occurrence onward; earlier occurrences stay. */
+export async function deleteSeriesFrom(ev: EventRow, occurrenceStart: string): Promise<void> {
+  const day = occurrenceStart.slice(0, 10);
+  if (day <= ev.start_at.slice(0, 10)) return deleteEvent(ev.id);
+  await exec("UPDATE events SET rrule = $1, updated_at = $2 WHERE id = $3", [
+    truncateRrule(ev.rrule ?? "FREQ=DAILY", day),
+    nowIso(),
+    ev.id,
+  ]);
+  bump();
+}
+
 export type SeriesScope = "one" | "following" | "all";
 
 /**
